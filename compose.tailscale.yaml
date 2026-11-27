@@ -1,0 +1,10 @@
+services:
+  tailnet:
+    image: nginx:1.28-alpine
+    depends_on:
+      demo: { condition: service_healthy }
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP to this host's Tailscale IPv4 address}:${DEMO_PORT:-5178}:5178"
+      - "${TAILSCALE_IP}:${GRAFANA_PORT:-3310}:3310"
+    volumes:
+      - ./infra/tailnet.conf:/etc/nginx/conf.d/default.conf:ro

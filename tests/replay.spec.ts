@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 
+const demoUrl = process.env.DEMO_URL ?? 'http://demo/';
+const grafanaUrl = process.env.GRAFANA_URL ?? 'http://lgtm:3000';
+
 interface Attribute {
   key: string;
   value: { stringValue?: string; kvlistValue?: { values: Attribute[] } };
@@ -31,7 +34,7 @@ test('rebuilds this order in Grafana from recorded OTLP logs in Loki', async ({ 
       }
     }
   });
-  await page.goto('http://demo/');
+  await page.goto(demoUrl);
   await expect.poll(() => [...recordings.values()].flat().some(row => JSON.parse(row).type === 2),
     { timeout: 30_000, message: 'Full snapshot accepted by the OTLP receiver' }).toBe(true);
   await page.getByRole('button', { name: 'Place order' }).click();
@@ -44,10 +47,10 @@ test('rebuilds this order in Grafana from recorded OTLP logs in Loki', async ({ 
   const id = recordingForTicket()!;
 
   const viewer = await browser.newPage({ locale: 'en-US' });
-  await viewer.goto('http://lgtm:3000/d/faro-replay-lab/session-replay');
+  await viewer.goto(grafanaUrl + '/d/faro-replay-lab/session-replay');
   // Re-query until Loki returns this run's mutation, before testing the player.
   await expect(async () => {
-    const result = await viewer.request.get('http://lgtm:3000/api/datasources/proxy/uid/loki/loki/api/v1/query_range', {
+    const result = await viewer.request.get(grafanaUrl + '/api/datasources/proxy/uid/loki/loki/api/v1/query_range', {
       params: { query: '{service_name="replay-demo"} | event_attributes_recording_id="' + id +
         '" | event_attributes_event=~".*' + ticket + '.*"', since: '5m', limit: '1' }
     });

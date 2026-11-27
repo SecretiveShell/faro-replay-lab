@@ -29,3 +29,13 @@ The plugin entry point is `plugin/module.tsx`. Grafana loads its SystemJS module
 The dashboard queries up to 5,000 rows in the selected time range. Select a narrower range if the panel reports a missing snapshot or gap caused by the query limit, or widen the range if the recording started before it. The demo is sized for short local recordings. Larger snapshots are subject to Loki's per-entry structured metadata limits. The demo exposes only synthetic menu and order text, retains Faro input masking, and publishes the anonymous viewer and order page on loopback.
 
 To build outside Docker, use Node 22.14 or newer and pnpm 11.25.0. Run `pnpm install --frozen-lockfile`, `pnpm build`, and `pnpm test`. The built Grafana plugin is in `plugin/dist/`. Override the host ports using `GRAFANA_PORT` and `DEMO_PORT`.
+
+## Tailscale
+
+Set `TAILSCALE_IP` in the local `.env` file to the address from `tailscale ip -4`, then start the additional listener:
+
+```sh
+docker compose -f compose.yaml -f compose.tailscale.yaml up -d tailnet
+```
+
+On a device connected to the tailnet, open `http://<tailscale-ip>:5178/` for the demo and `http://<tailscale-ip>:3310/d/faro-replay-lab/session-replay` for playback. Tailnet members with access to port 3310 can view the lab's recordings. The listener preserves localhost access and forwards the browser's same-origin OTLP requests. Use both Compose files when stopping the full stack.
