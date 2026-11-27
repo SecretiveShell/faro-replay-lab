@@ -1,55 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanelPlugin, type PanelProps } from '@grafana/data';
-import { Replayer } from '@grafana/rrweb';
-import type { eventWithTime } from '@grafana/rrweb-types';
-import playerStyles from '@grafana/rrweb/dist/style.css?inline';
+import React, { useId, useMemo, useState } from 'react';
+import { dateTimeFormat, LoadingState, PanelPlugin, type PanelProps } from '@grafana/data';
+import { Alert, Combobox, Icon, Label, Spinner, Stack, Text, useTheme2 } from '@grafana/ui';
+import { Player } from './Player';
 import { assembleRecordings } from './recordings';
 
-function Player({ events, width }: { events: eventWithTime[]; width: number }) {
-  const host = useRef<HTMLDivElement>(null);
-  const player = useRef<Replayer | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const root = host.current!;
-    setError('');
-    try {
-      const instance = new Replayer(events, {
-        root, mouseTail: false, showWarning: false
-      });
-      player.current = instance;
-      // Scale the original viewport to fit the panel and preserve recorded coordinates.
-      function fit() {
-        const viewport = instance.iframe.width || instance.iframe.getAttribute('width');
-        const scale = Math.min(1, root.clientWidth / (Number(viewport) || root.clientWidth));
-        instance.wrapper.style.transformOrigin = 'top left';
-        instance.wrapper.style.transform = 'scale(' + scale + ')';
-      }
-      instance.on('resize', fit);
-      const observer = new ResizeObserver(fit);
-      observer.observe(root);
-      instance.pause(0);
-      fit();
-      return () => {
-        observer.disconnect();
-        instance.destroy();
-        player.current = null;
-        root.replaceChildren();
-      };
-    } catch (err) {
-      setError(String(err));
-      root.replaceChildren();
-    }
-  }, [events]);
-  return <>
-    <style>{playerStyles}</style>
-    <button onClick={() => player.current?.play(0)}>Play from start</button>
-    <button onClick={() => player.current?.pause()}>Pause</button>
-    {error && <p role="alert">{error}</p>}
-    <div ref={host} style={{ width: Math.max(0, width - 20), overflow: 'hidden', position: 'relative' }}/>
-  </>;
-}
-
-function ReplayPanel({ data, width, height }: PanelProps) {
+function ReplayPanel({ data, height, timeZone }: PanelProps) {
+  const theme = useTheme2();
+  const inputId = useId();
   const [selected, select] = useState('');
   const result = useMemo(() => {
     const lines: string[] = [];
@@ -60,14 +17,41 @@ function ReplayPanel({ data, width, height }: PanelProps) {
     try { return { recordings: assembleRecordings(lines) }; }
     catch (err) { return { error: String(err), recordings: [] }; }
   }, [data.series]);
-  if (data.error || result.error) return <p role="alert">{data.error?.message || result.error}</p>;
+
+  if (data.error || result.error) {
+    return <Alert severity="error" title="Could not load recordings">{data.error?.message || result.error}</Alert>;
+  }
   const recording = result.recordings.find(item => item.id === selected) ?? result.recordings[0];
-  if (!recording) return <p>No recordings in this time range.</p>;
-  return <section style={{ height, overflow: 'auto' }}>
-    <label>Recording <select aria-label="Recording" value={recording.id} onChange={e => select(e.target.value)}>
-      {result.recordings.map(item => <option key={item.id}>{item.id}</option>)}
-    </select></label>{' '}
-    {recording.error ? <p role="alert">{recording.error}</p> : <Player events={recording.events} width={width}/>}
+  if (!recording) {
+    const loading = data.state === LoadingState.Loading;
+    return <div style={{ height, display: 'grid', placeItems: 'center' }}>
+      <Stack direction="column" alignItems="center" gap={1}>
+        {loading ? <Spinner /> : <Icon name="history" size="xl" />}
+        <Text color="secondary">{loading ? 'Loading recordings…' : 'No recordings in this time range.'}</Text>
+      </Stack>
+    </div>;
+  }
+
+  const options = result.recordings.map(({ id, events }) => ({
+    value: id, label: id,
+    description: events.length ? dateTimeFormat(events[0].timestamp, { timeZone }) : undefined,
+  }));
+  return <section aria-label="Session replay" style={{
+    height, display: 'flex', flexDirection: 'column', gap: theme.spacing(1.5),
+    overflow: 'auto', padding: theme.spacing(0.5), boxSizing: 'border-box',
+  }}>
+    <Stack gap={1} alignItems="center" wrap="wrap">
+      <Label htmlFor={inputId} style={{ margin: 0 }}>Recording</Label>
+      <div style={{ width: theme.spacing(28), maxWidth: '100%' }}>
+        <Combobox id={inputId} options={options} value={recording.id} onChange={option => select(option.value)} />
+      </div>
+      {recording.events.length > 0 && <Text color="secondary" variant="bodySmall">
+        {dateTimeFormat(recording.events[0].timestamp, { timeZone })}
+      </Text>}
+    </Stack>
+    {recording.error
+      ? <Alert severity="warning" title="Incomplete recording">{recording.error}</Alert>
+      : <Player events={recording.events} />}
   </section>;
 }
 

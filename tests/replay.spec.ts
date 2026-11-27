@@ -58,7 +58,10 @@ test('rebuilds this order in Grafana from recorded OTLP logs in Loki', async ({ 
     expect((await result.json()).data.result.length).toBeGreaterThan(0);
   }).toPass({ timeout: 45_000, intervals: [1000, 2000] });
   await viewer.reload();
-  await viewer.getByLabel('Recording', { exact: true }).selectOption(id, { timeout: 15_000 });
+  const picker = viewer.getByRole('combobox', { name: 'Recording', exact: true });
+  await picker.click({ timeout: 15_000 });
+  await picker.fill(id);
+  await viewer.getByRole('option').filter({ hasText: id }).click();
   const replayedOrder = viewer.frameLocator('.replayer-wrapper iframe').locator('output');
   await expect(replayedOrder).toHaveText('Ready to order');
   await viewer.getByRole('button', { name: 'Play from start' }).click();
