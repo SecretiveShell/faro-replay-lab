@@ -1,0 +1,10 @@
+{
+  "type": "panel", "name": "Faro session replay", "id": "local-faroreplay-panel",
+  "info": {
+    "description": "Play Faro recordings from Loki query results",
+    "author": {"name":"Replay lab"}, "keywords":["faro","replay"],
+    "logos":{"small":"logo.svg","large":"logo.svg"},
+    "links":[], "screenshots":[], "version":"0.1.0","updated":"2026-11-27"
+  },
+  "dependencies":{"grafanaDependency":">=12.0.0","plugins":[]}
+}

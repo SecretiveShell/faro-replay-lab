@@ -1,0 +1,40 @@
+{
+  "uid": "faro-replay-lab",
+  "title": "Session replay",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Recorded sessions",
+      "type": "local-faroreplay-panel",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 22
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"replay-demo\"} |= \"faro.session_recording.event\" | line_format `{{.event_attributes_recording_id}}\t{{.event_attributes_seq}}\t{{.event_attributes_event}}`",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 5000
+        }
+      ],
+      "options": {}
+    }
+  ]
+}

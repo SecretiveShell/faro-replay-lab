@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Replay lab
+    type: file
+    options:
+      path: /etc/replay-lab/dashboards

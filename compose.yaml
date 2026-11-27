@@ -1,0 +1,29 @@
+name: faro-replay-lab
+services:
+  lgtm:
+    build: { context: ., target: lgtm }
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3310}:3000"]
+    environment:
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: local-faroreplay-panel
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+  demo:
+    build: { context: ., target: demo }
+    depends_on:
+      lgtm: { condition: service_healthy }
+    ports: ["127.0.0.1:${DEMO_PORT:-5178}:80"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  e2e:
+    profiles: [test]
+    build: { context: ., target: e2e }
+    depends_on:
+      demo: { condition: service_healthy }
+    shm_size: 1gb
